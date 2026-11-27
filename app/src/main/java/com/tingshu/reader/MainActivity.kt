@@ -53,10 +53,10 @@ class MainActivity : ComponentActivity() {
                     composable(
                         Routes.READER,
                         arguments = listOf(navArgument("bookId") { type = NavType.LongType }),
-                    ) { entry ->
+                    ) {
                         ReaderScreen(
-                            bookId = entry.arguments?.getLong("bookId") ?: 0L,
                             onBack = { navController.popBackStack() },
+                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                         )
                     }
                     composable(Routes.SETTINGS) {

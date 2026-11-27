@@ -22,4 +22,30 @@
     <string name="progress_percent">%1$d%% read</string>
 
     <string name="settings_title">Settings</string>
+
+    <string name="ok">OK</string>
+    <string name="start">Start</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous_sentence">Previous sentence</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="previous_chapter">Previous chapter</string>
+    <string name="next_chapter">Next chapter</string>
+    <string name="table_of_contents">Contents</string>
+    <string name="speed_title">Speed</string>
+    <string name="speed_value">%1$s×</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_end_of_chapter">End of chapter</string>
+    <string name="sleep_end_of_chapter_short">Chapter end</string>
+    <string name="sleep_cancel">Turn off</string>
+    <string name="notification_channel_playback">Reading aloud</string>
+    <string name="error_engine">Speech synthesis failed</string>
+    <string name="notice_model_not_installed">The offline voice model is not downloaded yet, using the system voice for now. You can download it in Settings.</string>
+    <string name="notice_model_failed">The offline voice model failed to load (%1$s), using the system voice.</string>
+    <string name="notice_engine_error">Playback error: %1$s</string>
+    <string name="notice_book_error">Cannot open this book: %1$s</string>
+    <plurals name="sleep_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
 </resources>

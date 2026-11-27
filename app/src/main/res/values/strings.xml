@@ -22,4 +22,29 @@
     <string name="progress_percent">已读 %1$d%%</string>
 
     <string name="settings_title">设置</string>
+
+    <string name="ok">确定</string>
+    <string name="start">开始</string>
+    <string name="play">播放</string>
+    <string name="pause">暂停</string>
+    <string name="previous_sentence">上一句</string>
+    <string name="next_sentence">下一句</string>
+    <string name="previous_chapter">上一章</string>
+    <string name="next_chapter">下一章</string>
+    <string name="table_of_contents">目录</string>
+    <string name="speed_title">语速</string>
+    <string name="speed_value">%1$s×</string>
+    <string name="sleep_timer">定时关闭</string>
+    <string name="sleep_end_of_chapter">读完本章</string>
+    <string name="sleep_end_of_chapter_short">本章结束</string>
+    <string name="sleep_cancel">关闭定时</string>
+    <string name="notification_channel_playback">朗读</string>
+    <string name="error_engine">语音合成失败</string>
+    <string name="notice_model_not_installed">离线语音模型尚未下载，已暂时使用系统语音。可在设置中下载模型。</string>
+    <string name="notice_model_failed">离线语音模型加载失败（%1$s），已改用系统语音。</string>
+    <string name="notice_engine_error">朗读出错：%1$s</string>
+    <string name="notice_book_error">无法打开这本书：%1$s</string>
+    <plurals name="sleep_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
 </resources>
