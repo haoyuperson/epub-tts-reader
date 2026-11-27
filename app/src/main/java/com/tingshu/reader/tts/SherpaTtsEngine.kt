@@ -48,7 +48,7 @@ class SherpaTtsEngine(
         val job = currentCoroutineContext()[Job]
         val sid = speakerId.coerceIn(0, (engine.numSpeakers() - 1).coerceAtLeast(0))
         // The callback lets us abort a long synthesis when the sentence is no longer needed.
-        val audio = engine.generateWithCallback(text, sid, speed) { _ -> if (job?.isActive == false) 0 else 1 }
+        val audio = engine.generateWithCallback(text, sid, speed, AbortCallback(job))
         currentCoroutineContext().ensureActive()
         return PcmAudio(audio.samples, audio.sampleRate)
     }
@@ -56,6 +56,15 @@ class SherpaTtsEngine(
     override fun release() {
         tts?.release()
         tts = null
+    }
+
+    /**
+     * Must be a real class: the sherpa-onnx JNI looks up `invoke([F)Ljava/lang/Integer;` on the
+     * callback object, which a compiled Kotlin lambda (invokedynamic / synthetic class) does not
+     * have, and the failed lookup aborts the process.
+     */
+    private class AbortCallback(private val job: Job?) : (FloatArray) -> Int {
+        override fun invoke(samples: FloatArray): Int = if (job?.isActive == false) 0 else 1
     }
 
     companion object {
