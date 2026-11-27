@@ -5,6 +5,8 @@ import com.tingshu.reader.data.AppDatabase
 import com.tingshu.reader.data.BookRepository
 import com.tingshu.reader.data.SettingsRepository
 import com.tingshu.reader.playback.PlaybackStatusHolder
+import com.tingshu.reader.tts.ModelCatalog
+import com.tingshu.reader.tts.ModelManager
 
 class TingshuApp : Application() {
     lateinit var container: AppContainer
@@ -20,7 +22,8 @@ class TingshuApp : Application() {
 class AppContainer(app: Application) {
     val database: AppDatabase = AppDatabase.create(app)
     val books: BookRepository = BookRepository(app, database.bookDao())
-    val settings: SettingsRepository = SettingsRepository(app, defaultModelId = "")
+    val models: ModelManager = ModelManager(app)
+    val settings: SettingsRepository = SettingsRepository(app, defaultModelId = ModelCatalog.DEFAULT.id)
     val playbackStatus: PlaybackStatusHolder = PlaybackStatusHolder()
 }
 

@@ -36,9 +36,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import java.io.File
@@ -59,7 +59,7 @@ class ReaderPlayer(
 
     private val scope = MainScope()
     private val status = container.playbackStatus
-    private val engines = EngineManager(context)
+    private val engines = EngineManager(context, container.models)
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock = context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tingshu:reading")
@@ -108,8 +108,9 @@ class ReaderPlayer(
             speed = container.settings.current().speed
             publish()
             // Engine-relevant settings changed: rebuild the engine and continue where we are.
-            container.settings.settings
-                .map { EngineSettingsKey.of(it) }
+            combine(container.settings.settings, container.models.installedIds) { settings, installed ->
+                EngineSettingsKey.of(settings, settings.modelId in installed)
+            }
                 .distinctUntilChanged()
                 .drop(1)
                 .collectLatest { restartPipeline(reloadEngine = true) }
@@ -655,9 +656,16 @@ class ReaderPlayer(
     val currentBookId: Long? get() = book?.id
 
     /** The settings that require rebuilding the engine when changed. */
-    private data class EngineSettingsKey(val engine: Any, val model: String, val speaker: Int?, val system: String?) {
+    private data class EngineSettingsKey(
+        val engine: Any,
+        val model: String,
+        val speaker: Int?,
+        val system: String?,
+        val modelInstalled: Boolean,
+    ) {
         companion object {
-            fun of(s: AppSettings) = EngineSettingsKey(s.engine, s.modelId, s.speakers[s.modelId], s.systemEnginePackage)
+            fun of(s: AppSettings, installed: Boolean) =
+                EngineSettingsKey(s.engine, s.modelId, s.speakers[s.modelId], s.systemEnginePackage, installed)
         }
     }
 

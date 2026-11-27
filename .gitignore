@@ -10,3 +10,4 @@
 .externalNativeBuild/
 .cxx/
 /app/libs/*.aar
+/app/libs/*.tmp
