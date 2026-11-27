@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import java.io.File
@@ -88,6 +89,7 @@ class ReaderPlayer(
     private var engine: EngineManager.Acquired? = null
     private var resumeOnFocusGain = false
     private var noisyRegistered = false
+    private var playRequestedWhileLoading = false
 
     private val pipeline = SpeechPipeline(object : SpeechPipeline.Listener {
         override fun onSentenceStarted(position: ReadingPosition) = handleSentenceStarted(position)
@@ -105,8 +107,16 @@ class ReaderPlayer(
 
     init {
         scope.launch {
-            speed = container.settings.current().speed
-            publish()
+            // The default speed can also be changed from the settings page.
+            container.settings.settings.map { it.speed }.distinctUntilChanged().collect { newSpeed ->
+                if (newSpeed != speed) {
+                    speed = newSpeed
+                    restartPipeline(reloadEngine = false)
+                    invalidateAndPublish()
+                }
+            }
+        }
+        scope.launch {
             // Engine-relevant settings changed: rebuild the engine and continue where we are.
             combine(container.settings.settings, container.models.installedIds) { settings, installed ->
                 EngineSettingsKey.of(settings, settings.modelId in installed)
@@ -345,6 +355,10 @@ class ReaderPlayer(
                 status.update { it.copy(isLoading = false) }
                 invalidateAndPublish()
             }
+            if (playRequestedWhileLoading) {
+                playRequestedWhileLoading = false
+                play(fromUser = true)
+            }
         }
         loadJob = job
         return job
@@ -397,7 +411,12 @@ class ReaderPlayer(
     }
 
     private fun play(fromUser: Boolean) {
-        val loaded = content ?: return
+        val loaded = content
+        if (loaded == null) {
+            // A book is still loading (e.g. playback resumption): start once it is ready.
+            if (loadJob?.isActive == true) playRequestedWhileLoading = true
+            return
+        }
         if (!requestAudioFocus()) {
             Log.w(TAG, "Audio focus denied")
             return
@@ -425,6 +444,7 @@ class ReaderPlayer(
     }
 
     private fun pause(abandonFocus: Boolean) {
+        playRequestedWhileLoading = false
         playWhenReady = false
         suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
         pipeline.pause()

@@ -46,6 +46,11 @@ android {
         abortOnError = true
     }
 
+    packaging {
+        // Compress the large onnxruntime / sherpa-onnx native libraries inside the APK.
+        jniLibs { useLegacyPackaging = true }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
