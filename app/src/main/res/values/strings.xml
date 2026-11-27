@@ -8,13 +8,17 @@
     <string name="chapter_fallback_title">第 %1$d 章</string>
 
     <string name="shelf_title">书架</string>
-    <string name="shelf_empty">书架是空的。\n点击右下角的“导入”添加 EPUB 电子书。</string>
+    <string name="shelf_empty">书架是空的。\n点击右下角的“导入”添加电子书（EPUB、TXT、MOBI、AZW3）。</string>
     <string name="import_book">导入</string>
     <string name="importing">正在导入…</string>
     <string name="import_success">导入成功</string>
     <string name="import_duplicate">这本书已经在书架上了</string>
     <string name="import_failed_invalid">无法读取这本书：%1$s</string>
     <string name="import_failed_io">导入失败：%1$s</string>
+    <string name="import_failed_drm">这本书受 DRM 版权保护（已加密），无法朗读。请导入没有 DRM 的版本。</string>
+    <string name="import_failed_compression">这本 MOBI 电子书使用了不支持的压缩方式，无法读取。可以先用 Calibre 等工具转换为 EPUB 再导入。</string>
+    <string name="import_failed_format">不支持的文件格式。目前支持 EPUB、TXT、MOBI、AZW、AZW3。</string>
+    <string name="import_failed_too_large">文件太大，无法导入。</string>
     <string name="delete_book_title">删除图书</string>
     <string name="delete_book_message">确定要从书架删除《%1$s》吗？阅读进度也会一并删除。</string>
     <string name="progress_unread">未读</string>

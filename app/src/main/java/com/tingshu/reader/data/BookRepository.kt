@@ -4,9 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.tingshu.reader.R
+import com.tingshu.reader.book.BookFormat
+import com.tingshu.reader.book.BookParser
 import com.tingshu.reader.epub.BookContent
-import com.tingshu.reader.epub.EpubParseException
-import com.tingshu.reader.epub.EpubParser
+import com.tingshu.reader.epub.BookParseException
 import com.tingshu.reader.text.SentenceSplitter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +27,7 @@ sealed interface ImportResult {
 class BookRepository(
     private val context: Context,
     private val dao: BookDao,
-    private val parser: EpubParser = EpubParser(),
+    private val parser: BookParser = BookParser(),
 ) {
     private val booksDir = File(context.filesDir, "books").apply { mkdirs() }
     private val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
@@ -44,7 +45,8 @@ class BookRepository(
 
     /**
      * Copies the document behind [uri] into private storage, parses it and adds it to the shelf.
-     * @throws EpubParseException if the file is not a readable EPUB
+     * The format (EPUB, TXT, MOBI/AZW3) is detected from the content, not from the MIME type.
+     * @throws BookParseException if the file is not a readable book
      * @throws IOException if it cannot be read
      */
     suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
@@ -67,23 +69,25 @@ class BookRepository(
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             dao.findByHash(hash)?.let { return@withContext ImportResult.AlreadyExists(it.id) }
 
-            val epub = parser.parse(temp)
-            val target = File(booksDir, "$hash.epub")
+            val name = displayName(uri)
+            val format = BookParser.detect(temp, name)
+            val book = parser.parse(temp, name)
+            val target = File(booksDir, "$hash.${format.extension}")
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
             }
-            val coverPath = epub.cover?.let { cover ->
+            val coverPath = book.cover?.let { cover ->
                 val file = File(coversDir, "$hash.${cover.fileExtension}")
                 file.writeBytes(cover.bytes)
                 file.absolutePath
             }
-            val counts = epub.chapters.map { SentenceSplitter.splitParagraphs(it.paragraphs).size }
-            val title = epub.metadata.title ?: displayName(uri)?.removeSuffix(".epub")
+            val counts = book.chapters.map { SentenceSplitter.splitParagraphs(it.paragraphs).size }
+            val title = book.metadata.title ?: name?.let(::stripExtension)
                 ?: context.getString(R.string.untitled_book)
             val id = dao.insert(
                 BookEntity(
                     title = title,
-                    author = epub.metadata.author,
+                    author = book.metadata.author,
                     filePath = target.absolutePath,
                     coverPath = coverPath,
                     contentHash = hash,
@@ -104,12 +108,13 @@ class BookRepository(
         cacheLock.withLock { contentCache.remove(book.id) }
     }
 
-    /** Parses the book's EPUB into sentences. Results for the last couple of books are cached. */
+    /** Parses the book's file into sentences. Results for the last couple of books are cached. */
     suspend fun loadContent(book: BookEntity): BookContent {
         cacheLock.withLock { contentCache[book.id] }?.let { return it }
         val content = withContext(Dispatchers.IO) {
-            val epub = parser.parse(File(book.filePath))
-            BookContent.from(epub, book.title) { index -> context.getString(R.string.chapter_fallback_title, index + 1) }
+            val file = File(book.filePath)
+            val parsed = parser.parse(file, fileName = file.name, knownTitle = book.title)
+            BookContent.from(parsed, book.title) { index -> context.getString(R.string.chapter_fallback_title, index + 1) }
         }
         cacheLock.withLock { contentCache[book.id] = content }
         return content
@@ -128,6 +133,15 @@ class BookRepository(
                 updatedAt = System.currentTimeMillis(),
             ),
         )
+    }
+
+    private fun stripExtension(name: String): String {
+        val extension = name.substringAfterLast('.', "").lowercase()
+        return if (BookFormat.entries.any { it.extension == extension } || extension in setOf("azw", "azw3", "prc")) {
+            name.substringBeforeLast('.')
+        } else {
+            name
+        }
     }
 
     private fun displayName(uri: Uri): String? = runCatching {

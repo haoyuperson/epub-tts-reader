@@ -28,7 +28,7 @@ data class BookEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val author: String?,
-    /** Absolute path of the private copy of the EPUB. */
+    /** Absolute path of the private copy of the book file (EPUB, TXT or MOBI). */
     val filePath: String,
     val coverPath: String?,
     /** SHA-256 of the file, used to detect duplicate imports. */

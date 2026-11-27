@@ -139,7 +139,7 @@ class EpubParserTest {
         assertEquals(listOf("这是一段被换行的文字。", "第一项", "Second item"), result.paragraphs)
     }
 
-    private fun assertNotNullCover(book: EpubBook): CoverImage {
+    private fun assertNotNullCover(book: ParsedBook): CoverImage {
         assertNotNull("cover expected", book.cover)
         return book.cover!!
     }
@@ -147,8 +147,8 @@ class EpubParserTest {
     private fun assertThrowsParse(block: () -> Unit) {
         try {
             block()
-            fail("Expected EpubParseException")
-        } catch (_: EpubParseException) {
+            fail("Expected BookParseException")
+        } catch (_: BookParseException) {
         }
     }
 }

@@ -23,16 +23,16 @@ class EpubParser(
     private val pullParserFactory: () -> XmlPullParser = ::platformPullParser,
 ) {
 
-    fun parse(file: File): EpubBook {
+    fun parse(file: File): ParsedBook {
         val zip = try {
             ZipFile(file)
         } catch (e: Exception) {
-            throw EpubParseException("Not a valid EPUB (zip) file", e)
+            throw BookParseException("Not a valid EPUB (zip) file", e)
         }
         return zip.use { parse(ZipArchive(it)) }
     }
 
-    internal fun parse(archive: ZipArchive): EpubBook {
+    internal fun parse(archive: ZipArchive): ParsedBook {
         val opfPath = readContainer(archive)
         val opf = readOpf(archive, opfPath)
 
@@ -40,7 +40,7 @@ class EpubParser(
             opf.rawToc.forEach { entry -> map.putIfAbsent(entry.href, entry.title) }
         }
 
-        val chapters = mutableListOf<EpubChapter>()
+        val chapters = mutableListOf<BookChapter>()
         // Spine index -> chapter index (for TOC entries pointing at dropped documents).
         val spineToChapter = IntArray(opf.spine.size) { -1 }
         opf.spine.forEachIndexed { spineIndex, item ->
@@ -49,14 +49,14 @@ class EpubParser(
             if (extracted.paragraphs.isEmpty()) return@forEachIndexed
             val title = tocByHref[item.href] ?: extracted.headings.firstOrNull()
             spineToChapter[spineIndex] = chapters.size
-            chapters += EpubChapter(
+            chapters += BookChapter(
                 index = chapters.size,
                 href = item.href,
                 title = title?.takeIf { it.isNotBlank() },
                 paragraphs = extracted.paragraphs,
             )
         }
-        if (chapters.isEmpty()) throw EpubParseException("The book contains no readable text")
+        if (chapters.isEmpty()) throw BookParseException("The book contains no readable text")
 
         val spineIndexByHref = opf.spine.withIndex().associate { (i, item) -> item.href to i }
         val toc = opf.rawToc.mapNotNull { entry ->
@@ -74,14 +74,14 @@ class EpubParser(
             archive.readBytes(href)?.let { CoverImage(opf.mediaTypes[href] ?: guessMediaType(href), it) }
         } ?: findCoverInFirstDocument(archive, opf)
 
-        return EpubBook(opf.metadata, chapters, toc, cover)
+        return ParsedBook(opf.metadata, chapters, toc, cover)
     }
 
     // ---------------------------------------------------------------- container.xml
 
     private fun readContainer(archive: ZipArchive): String {
         val stream = archive.open(CONTAINER_PATH)
-            ?: throw EpubParseException("META-INF/container.xml is missing")
+            ?: throw BookParseException("META-INF/container.xml is missing")
         stream.use { input ->
             val parser = newParser(input)
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -96,7 +96,7 @@ class EpubParser(
                 }
             }
         }
-        throw EpubParseException("container.xml does not reference a package document")
+        throw BookParseException("container.xml does not reference a package document")
     }
 
     // ---------------------------------------------------------------- OPF
@@ -105,7 +105,7 @@ class EpubParser(
     private class RawTocEntry(val title: String, val href: String, val depth: Int)
 
     private class Opf(
-        val metadata: EpubMetadata,
+        val metadata: BookMetadata,
         val spine: List<ManifestItem>,
         val rawToc: List<RawTocEntry>,
         val coverHref: String?,
@@ -114,7 +114,7 @@ class EpubParser(
     )
 
     private fun readOpf(archive: ZipArchive, opfPath: String): Opf {
-        val stream = archive.open(opfPath) ?: throw EpubParseException("Package document $opfPath is missing")
+        val stream = archive.open(opfPath) ?: throw BookParseException("Package document $opfPath is missing")
         val baseDir = opfPath.substringBeforeLast('/', "")
 
         var version = 2
@@ -170,7 +170,7 @@ class EpubParser(
 
         val spine = spineIds.mapNotNull { manifest[it] }
             .filter { it.mediaType.isEmpty() || it.mediaType.contains("html") || it.mediaType.contains("xml") }
-        if (spine.isEmpty()) throw EpubParseException("The package document has an empty spine")
+        if (spine.isEmpty()) throw BookParseException("The package document has an empty spine")
 
         val navItem = manifest.values.firstOrNull { "nav" in it.properties }
         val ncxItem = tocId?.let { manifest[it] }
@@ -190,7 +190,7 @@ class EpubParser(
             }
 
         return Opf(
-            metadata = EpubMetadata(
+            metadata = BookMetadata(
                 title = title?.takeIf { it.isNotBlank() },
                 author = author?.takeIf { it.isNotBlank() },
                 language = language,
