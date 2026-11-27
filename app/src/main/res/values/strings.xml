@@ -1,3 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">听书</string>
+    <string name="back">返回</string>
+    <string name="cancel">取消</string>
+    <string name="delete">删除</string>
+    <string name="untitled_book">未命名图书</string>
+    <string name="chapter_fallback_title">第 %1$d 章</string>
+
+    <string name="shelf_title">书架</string>
+    <string name="shelf_empty">书架是空的。\n点击右下角的“导入”添加 EPUB 电子书。</string>
+    <string name="import_book">导入</string>
+    <string name="importing">正在导入…</string>
+    <string name="import_success">导入成功</string>
+    <string name="import_duplicate">这本书已经在书架上了</string>
+    <string name="import_failed_invalid">无法读取这本书：%1$s</string>
+    <string name="import_failed_io">导入失败：%1$s</string>
+    <string name="delete_book_title">删除图书</string>
+    <string name="delete_book_message">确定要从书架删除《%1$s》吗？阅读进度也会一并删除。</string>
+    <string name="progress_unread">未读</string>
+    <string name="progress_finished">已读完</string>
+    <string name="progress_percent">已读 %1$d%%</string>
+
+    <string name="settings_title">设置</string>
 </resources>

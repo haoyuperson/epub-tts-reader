@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tingshu</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="untitled_book">Untitled book</string>
+    <string name="chapter_fallback_title">Chapter %1$d</string>
+
+    <string name="shelf_title">Library</string>
+    <string name="shelf_empty">Your library is empty.\nTap \"Import\" to add an EPUB book.</string>
+    <string name="import_book">Import</string>
+    <string name="importing">Importing…</string>
+    <string name="import_success">Book imported</string>
+    <string name="import_duplicate">This book is already in your library</string>
+    <string name="import_failed_invalid">Cannot read this book: %1$s</string>
+    <string name="import_failed_io">Import failed: %1$s</string>
+    <string name="delete_book_title">Delete book</string>
+    <string name="delete_book_message">Remove \"%1$s\" from your library? Its reading progress will be deleted too.</string>
+    <string name="progress_unread">Not started</string>
+    <string name="progress_finished">Finished</string>
+    <string name="progress_percent">%1$d%% read</string>
+
+    <string name="settings_title">Settings</string>
+</resources>
