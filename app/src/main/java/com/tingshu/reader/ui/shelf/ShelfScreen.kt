@@ -53,7 +53,21 @@ import com.tingshu.reader.R
 import com.tingshu.reader.data.BookWithProgress
 import kotlin.math.roundToInt
 
-private val EPUB_MIME_TYPES = arrayOf("application/epub+zip", "application/octet-stream")
+/**
+ * Document types offered in the file picker. Many providers report `.mobi` / `.azw3` (and sometimes
+ * `.txt`) as `application/octet-stream`, so that is included; the real format is detected from the
+ * file content after picking.
+ */
+private val BOOK_MIME_TYPES = arrayOf(
+    "application/epub+zip",
+    "text/plain",
+    "text/*",
+    "application/x-mobipocket-ebook",
+    "application/vnd.amazon.ebook",
+    "application/vnd.amazon.mobi8-ebook",
+    "application/x-mobi8-ebook",
+    "application/octet-stream",
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +107,7 @@ fun ShelfScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { if (!importing) picker.launch(EPUB_MIME_TYPES) },
+                onClick = { if (!importing) picker.launch(BOOK_MIME_TYPES) },
                 icon = {
                     if (importing) {
                         CircularProgressIndicator(modifier = Modifier.padding(2.dp), strokeWidth = 2.dp)

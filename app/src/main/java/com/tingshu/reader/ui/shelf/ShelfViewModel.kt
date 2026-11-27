@@ -9,7 +9,7 @@ import com.tingshu.reader.appContainer
 import com.tingshu.reader.data.BookEntity
 import com.tingshu.reader.data.BookWithProgress
 import com.tingshu.reader.data.ImportResult
-import com.tingshu.reader.epub.EpubParseException
+import com.tingshu.reader.epub.BookParseException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +51,17 @@ class ShelfViewModel(app: Application) : AndroidViewModel(app) {
                         if (openAfterImport) _events.send(Event.OpenBook(result.bookId))
                     }
                 }
-            } catch (e: EpubParseException) {
-                _events.send(Event.Message(context.getString(R.string.import_failed_invalid, e.message ?: "")))
+            } catch (e: BookParseException) {
+                val message = when (e.reason) {
+                    BookParseException.Reason.DRM -> context.getString(R.string.import_failed_drm)
+                    BookParseException.Reason.UNSUPPORTED_COMPRESSION ->
+                        context.getString(R.string.import_failed_compression)
+                    BookParseException.Reason.UNSUPPORTED_FORMAT -> context.getString(R.string.import_failed_format)
+                    BookParseException.Reason.TOO_LARGE -> context.getString(R.string.import_failed_too_large)
+                    BookParseException.Reason.INVALID ->
+                        context.getString(R.string.import_failed_invalid, e.message ?: "")
+                }
+                _events.send(Event.Message(message))
             } catch (e: Exception) {
                 _events.send(Event.Message(context.getString(R.string.import_failed_io, e.message ?: e.javaClass.simpleName)))
             } finally {

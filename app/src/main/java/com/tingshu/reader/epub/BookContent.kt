@@ -16,7 +16,7 @@ class BookContent(
         chapters.getOrNull(chapter)?.sentences?.getOrNull(sentence)
 
     companion object {
-        fun from(book: EpubBook, fallbackTitle: String, chapterTitle: (Int) -> String): BookContent {
+        fun from(book: ParsedBook, fallbackTitle: String, chapterTitle: (Int) -> String): BookContent {
             val chapters = book.chapters.map { chapter ->
                 ChapterContent(
                     title = chapter.title ?: chapterTitle(chapter.index),
