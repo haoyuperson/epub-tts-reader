@@ -18,6 +18,8 @@ class AudioSink<T : Any> {
 
     private class Segment<T>(val startFrame: Long, var endFrame: Long, val tag: T)
 
+    // Read from the main thread (highlight ticker, pause/resume) while the audio thread replaces it.
+    @Volatile
     private var track: AudioTrack? = null
     var sampleRate: Int = 0
         private set
@@ -130,7 +132,8 @@ class AudioSink<T : Any> {
 
     fun playedFrames(): Long {
         val t = track ?: return 0
-        return t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+        // The audio thread may release the track between the read above and this call.
+        return runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
     }
 
     /** The tag of the segment currently being heard, or null before anything was written. */
@@ -154,29 +157,23 @@ class AudioSink<T : Any> {
 
     fun pause() {
         paused = true
-        track?.pause()
+        runCatching { track?.pause() }
     }
 
     fun resume() {
         paused = false
-        track?.play()
+        runCatching { track?.play() }
     }
 
     fun setVolume(value: Float) {
         volume = value
-        track?.setVolume(value)
+        runCatching { track?.setVolume(value) }
     }
 
     /** Drops everything buffered and forgets the segments, keeping the track for reuse. */
     fun flush() {
-        track?.let {
-            it.pause()
-            it.flush()
-            // Re-create on the next prepare(): the head position does not reset reliably after flush.
-            it.release()
-        }
-        track = null
-        sampleRate = 0
+        // Re-create on the next prepare(): the head position does not reset reliably after flush.
+        releaseTrack()
         synchronized(lock) {
             framesWritten = 0
             segments.clear()
@@ -188,12 +185,14 @@ class AudioSink<T : Any> {
     }
 
     private fun releaseTrack() {
-        track?.let {
+        val old = track
+        // Unpublish first so other threads stop using it before it is released.
+        track = null
+        sampleRate = 0
+        old?.let {
             runCatching { it.pause() }
             runCatching { it.flush() }
             it.release()
         }
-        track = null
-        sampleRate = 0
     }
 }

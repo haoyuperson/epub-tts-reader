@@ -71,7 +71,8 @@ class SpeechPipeline(private val listener: Listener) {
     private data class Key(val position: ReadingPosition, val speed: Float, val engineId: Int)
 
     private val synthDispatcher = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "tts-synth").apply { priority = Thread.NORM_PRIORITY + 1 }
+        // Text normalisation in the native engine recurses deeply; the default 1 MB stack is tight.
+        Thread(null, r, "tts-synth", SYNTH_STACK_BYTES).apply { priority = Thread.NORM_PRIORITY + 1 }
     }.asCoroutineDispatcher()
     private val audioDispatcher = Executors.newSingleThreadExecutor { r ->
         Thread(r, "tts-audio").apply { priority = Thread.MAX_PRIORITY }
@@ -244,5 +245,6 @@ class SpeechPipeline(private val listener: Listener) {
         const val BUFFERING_NOTICE_MS = 300L
         const val MAX_FAILURES = 3
         const val DEFAULT_RATE = 22050
+        const val SYNTH_STACK_BYTES = 8L * 1024 * 1024
     }
 }
