@@ -31,6 +31,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.key
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -118,21 +124,57 @@ fun ReaderScreen(
     var showSleep by rememberSaveable { mutableStateOf(false) }
     var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
 
+    // What the page shows; it can differ from the playback position while the user browses.
+    var viewChapter by rememberSaveable { mutableIntStateOf(-1) }
+    var anchor by remember { mutableStateOf<PageAnchor?>(null) }
+    // Pages turn with the voice until the user turns them by hand.
+    var follow by rememberSaveable { mutableStateOf(true) }
+    var selected by rememberSaveable { mutableIntStateOf(-1) }
+    var firstOnPage by rememberSaveable { mutableIntStateOf(-1) }
+    var pendingStart by remember { mutableStateOf<(() -> Unit)?>(null) }
+
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Playback works either way; the permission only controls the visible notification.
-        viewModel.playPause()
+        pendingStart?.invoke()
+        pendingStart = null
     }
 
-    fun playPause() {
+    /** Runs [start], first asking once for the notification permission when playback begins. */
+    fun startPlayback(start: () -> Unit) {
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         if (needsPermission && !askedNotificationPermission && !ui.playing) {
             askedNotificationPermission = true
+            pendingStart = start
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            viewModel.playPause()
+            start()
         }
+    }
+
+    fun readFrom(chapter: Int, sentence: Int) {
+        selected = -1
+        follow = true
+        startPlayback { viewModel.seekTo(ReadingPosition(chapter, sentence), play = true) }
+    }
+
+    fun playPause() {
+        val browsingElsewhere = !follow && firstOnPage >= 0 && viewChapter >= 0
+        if (!ui.playing && browsingElsewhere) {
+            // Paused while looking at another page: read what is on screen.
+            readFrom(viewChapter, firstOnPage)
+        } else {
+            startPlayback { viewModel.playPause() }
+        }
+    }
+
+    fun showChapter(chapter: Int, at: PageAnchor) {
+        if (chapter == viewChapter && at == anchor) return
+        selected = -1
+        firstOnPage = -1
+        anchor = at
+        viewChapter = chapter
     }
 
     // One-off notices from the player (engine fallback, errors).
@@ -162,7 +204,15 @@ fun ReaderScreen(
 
     val loaded = content
     val chapterIndex = ui.position.chapter
-    val chapter = loaded?.chapters?.getOrNull(chapterIndex)
+    // Follow the voice into a new chapter; open the book at the saved position.
+    LaunchedEffect(loaded, chapterIndex, follow) {
+        if (loaded == null) return@LaunchedEffect
+        if (viewChapter < 0 || (follow && viewChapter != chapterIndex)) {
+            showChapter(chapterIndex, PageAnchor.Sentence(ui.position.sentence))
+        }
+    }
+    val shownChapter = if (viewChapter >= 0) viewChapter else chapterIndex
+    val chapter = loaded?.chapters?.getOrNull(shownChapter)
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -180,9 +230,11 @@ fun ReaderScreen(
                             label = {
                                 Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             },
-                            selected = entry.chapterIndex == chapterIndex,
+                            selected = entry.chapterIndex == shownChapter,
                             onClick = {
-                                viewModel.seekTo(ReadingPosition(entry.chapterIndex, 0), play = false)
+                                // Only opens the chapter; reading starts from a sentence the user taps.
+                                follow = false
+                                showChapter(entry.chapterIndex, PageAnchor.Start)
                                 scope.launch { drawerState.close() }
                             },
                             modifier = Modifier.padding(start = (12 + entry.depth * 16).dp, end = 12.dp),
@@ -234,6 +286,14 @@ fun ReaderScreen(
                     onCommand = viewModel::command,
                     onSpeed = { showSpeed = true },
                     onSleep = { showSleep = true },
+                    onBackToPosition = if (follow || loaded == null) {
+                        null
+                    } else {
+                        {
+                            follow = true
+                            showChapter(chapterIndex, PageAnchor.Sentence(ui.position.sentence))
+                        }
+                    },
                 )
             },
             snackbarHost = { SnackbarHost(snackbar) },
@@ -245,15 +305,35 @@ fun ReaderScreen(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
                     chapter == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    else -> ChapterText(
-                        chapterIndex = chapterIndex,
-                        chapter = chapter,
-                        currentSentence = ui.position.sentence,
-                        followPlayback = ui.playing,
-                        onSentenceClick = { sentence ->
-                            viewModel.seekTo(ReadingPosition(chapterIndex, sentence), play = true)
-                        },
-                    )
+                    else -> {
+                        val chapters = loaded.chapters
+                        key(shownChapter) {
+                            PagedChapter(
+                                chapterIndex = shownChapter,
+                                chapter = chapter,
+                                previousTitle = chapters.getOrNull(shownChapter - 1)?.title,
+                                nextTitle = chapters.getOrNull(shownChapter + 1)?.title,
+                                anchor = anchor ?: PageAnchor.Sentence(ui.position.sentence),
+                                currentSentence = if (shownChapter == chapterIndex) ui.position.sentence else -1,
+                                selectedSentence = selected,
+                                follow = follow,
+                                onSentenceTap = { selected = if (selected == it) -1 else it },
+                                onUserPaged = { follow = false },
+                                onPreviousChapter = { showChapter(shownChapter - 1, PageAnchor.End) },
+                                onNextChapter = { showChapter(shownChapter + 1, PageAnchor.Start) },
+                                onPageShown = { firstOnPage = it },
+                            )
+                        }
+                        val selectedText = chapter.sentences.getOrNull(selected)?.text
+                        if (selectedText != null) {
+                            SentenceActionBar(
+                                sentence = selectedText,
+                                onRead = { readFrom(shownChapter, selected) },
+                                onDismiss = { selected = -1 },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -282,67 +362,27 @@ fun ReaderScreen(
     }
 }
 
+/** Shown after a sentence is tapped: start reading from it. */
 @Composable
-private fun ChapterText(
-    chapterIndex: Int,
-    chapter: ChapterContent,
-    currentSentence: Int,
-    followPlayback: Boolean,
-    onSentenceClick: (Int) -> Unit,
-) {
-    // Paragraph -> sentence indexes of the chapter.
-    val paragraphs = remember(chapter) {
-        chapter.sentences.indices.groupBy { chapter.sentences[it].paragraphIndex }.values.toList()
-    }
-    val paragraphOfSentence = remember(chapter) {
-        IntArray(chapter.sentences.size).also { map ->
-            paragraphs.forEachIndexed { p, sentences -> sentences.forEach { map[it] = p } }
-        }
-    }
-    val listState = rememberLazyListState()
-    val highlight = MaterialTheme.colorScheme.primaryContainer
-    val onHighlight = MaterialTheme.colorScheme.onPrimaryContainer
-
-    LaunchedEffect(chapterIndex) { listState.scrollToItem(paragraphOfSentence.getOrElse(currentSentence) { 0 }) }
-    LaunchedEffect(chapterIndex, currentSentence, followPlayback) {
-        if (!followPlayback || listState.isScrollInProgress) return@LaunchedEffect
-        val target = paragraphOfSentence.getOrNull(currentSentence) ?: return@LaunchedEffect
-        val visible = listState.layoutInfo.visibleItemsInfo
-        val item = visible.firstOrNull { it.index == target }
-        val viewportEnd = listState.layoutInfo.viewportEndOffset
-        val fullyVisible = item != null && item.offset >= 0 && item.offset + item.size <= viewportEnd
-        if (!fullyVisible) listState.animateScrollToItem(target, scrollOffset = -48)
-    }
-
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize(),
+private fun SentenceActionBar(sentence: String, onRead: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
-        itemsIndexed(paragraphs, key = { index, _ -> "$chapterIndex-$index" }) { index, sentenceIndexes ->
-            val isHeading = index == 0 && sentenceIndexes.size == 1 &&
-                chapter.sentences[sentenceIndexes[0]].text == chapter.title
-            val text = buildAnnotatedString {
-                for (i in sentenceIndexes) {
-                    val styles = if (i == currentSentence) {
-                        TextLinkStyles(style = SpanStyle(background = highlight, color = onHighlight))
-                    } else {
-                        TextLinkStyles(style = SpanStyle())
-                    }
-                    withLink(LinkAnnotation.Clickable("s$i", styles) { onSentenceClick(i) }) {
-                        append(chapter.sentences[i].text)
-                    }
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp)) {
             Text(
-                text = text,
-                style = if (isHeading) {
-                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                } else {
-                    MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 32.sp)
-                },
+                sentence.trim(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
             )
+            Button(onClick = onRead, modifier = Modifier.padding(start = 8.dp)) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.read_from_here))
+            }
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
         }
     }
 }
@@ -356,6 +396,8 @@ private fun ControlBar(
     onCommand: (String) -> Unit,
     onSpeed: () -> Unit,
     onSleep: () -> Unit,
+    /** Shown while the user browses away from the reading position. */
+    onBackToPosition: (() -> Unit)?,
 ) {
     BottomAppBar(contentPadding = PaddingValues(horizontal = 8.dp)) {
         Column(Modifier.fillMaxWidth()) {
@@ -369,6 +411,13 @@ private fun ControlBar(
                     Text(sleepTimerLabel(sleepTimer))
                 }
                 Spacer(Modifier.weight(1f))
+                if (onBackToPosition != null) {
+                    TextButton(onClick = onBackToPosition) {
+                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.back_to_reading_position_short))
+                    }
+                }
                 Text(
                     stringResource(R.string.progress_percent, (fraction * 100).roundToInt()),
                     style = MaterialTheme.typography.labelMedium,

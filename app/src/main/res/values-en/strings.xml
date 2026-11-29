@@ -106,4 +106,9 @@
     <string name="active_voice_download">Download model (about %1$s)</string>
     <string name="preview_voice_named">Preview: %1$s</string>
     <string name="preview_voice_system">Preview: system voice</string>
+    <string name="read_from_here">Read from here</string>
+    <string name="page_indicator">%1$d / %2$d</string>
+    <string name="previous_chapter_page">Previous chapter\n%1$s</string>
+    <string name="next_chapter_page">Next chapter\n%1$s</string>
+    <string name="back_to_reading_position_short">Back</string>
 </resources>

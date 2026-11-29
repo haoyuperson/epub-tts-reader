@@ -105,4 +105,9 @@
     <string name="active_voice_download">下载模型（约 %1$s）</string>
     <string name="preview_voice_named">试听：%1$s</string>
     <string name="preview_voice_system">试听：系统语音</string>
+    <string name="read_from_here">从这句开始读</string>
+    <string name="page_indicator">%1$d / %2$d</string>
+    <string name="previous_chapter_page">上一章\n%1$s</string>
+    <string name="next_chapter_page">下一章\n%1$s</string>
+    <string name="back_to_reading_position_short">回到朗读处</string>
 </resources>
