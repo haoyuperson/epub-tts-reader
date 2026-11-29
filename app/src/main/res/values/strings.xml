@@ -60,7 +60,6 @@
     <string name="settings_default_speed">默认语速</string>
     <string name="system_engine_default">系统默认</string>
     <string name="system_tts_settings">打开系统文字转语音设置</string>
-    <string name="preview_voice">试听当前语音</string>
     <string name="preview_text">你好，欢迎使用听书。这是当前语音的试听效果。</string>
     <string name="preview_failed">试听失败：%1$s</string>
     <string name="voice_number">音色 %1$d</string>
@@ -100,4 +99,10 @@
     <plurals name="sleep_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
+    <string name="active_voice_title">当前朗读使用</string>
+    <string name="active_voice_model_missing">已选择“%1$s”，但模型还没下载，下载完成前先用系统语音朗读。下载后自动切换，无需其他设置。</string>
+    <string name="active_voice_downloading">“%1$s”正在下载，完成后自动切换为离线语音。在此之前使用系统语音。</string>
+    <string name="active_voice_download">下载模型（约 %1$s）</string>
+    <string name="preview_voice_named">试听：%1$s</string>
+    <string name="preview_voice_system">试听：系统语音</string>
 </resources>

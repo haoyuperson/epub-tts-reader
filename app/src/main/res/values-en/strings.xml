@@ -60,7 +60,6 @@
     <string name="settings_default_speed">Default speed</string>
     <string name="system_engine_default">System default</string>
     <string name="system_tts_settings">Open system text-to-speech settings</string>
-    <string name="preview_voice">Preview voice</string>
     <string name="preview_text">你好，欢迎使用听书。This is a preview of the selected voice.</string>
     <string name="preview_failed">Preview failed: %1$s</string>
     <string name="voice_number">Voice %1$d</string>
@@ -101,4 +100,10 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="active_voice_title">Reading with</string>
+    <string name="active_voice_model_missing">“%1$s” is selected but not downloaded yet, so the system voice reads until it is. It switches over automatically once the download finishes.</string>
+    <string name="active_voice_downloading">“%1$s” is downloading and will be used automatically when it finishes. The system voice reads until then.</string>
+    <string name="active_voice_download">Download model (about %1$s)</string>
+    <string name="preview_voice_named">Preview: %1$s</string>
+    <string name="preview_voice_system">Preview: system voice</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -95,11 +96,25 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
             return@Scaffold
         }
         val selectedModel = ModelCatalog.byId(current.modelId) ?: ModelCatalog.DEFAULT
+        val selectedState = states[selectedModel.id] ?: ModelState.NotInstalled
+        val offline = current.engine == EngineType.SHERPA
+        val usingOfflineModel = offline && selectedState is ModelState.Installed
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
+            item {
+                ActiveVoiceCard(
+                    usingOfflineModel = usingOfflineModel,
+                    offlineChosen = offline,
+                    modelName = stringResource(selectedModel.nameRes),
+                    modelState = selectedState,
+                    downloadBytes = selectedModel.downloadBytes,
+                    onDownload = { viewModel.download(selectedModel) },
+                )
+            }
+
             item { SectionTitle(stringResource(R.string.settings_engine)) }
             item {
                 Column {
@@ -118,13 +133,13 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
                 }
             }
 
-            item { SectionTitle(stringResource(R.string.settings_models)) }
-            ModelCatalog.all.forEach { model ->
+            if (offline) item { SectionTitle(stringResource(R.string.settings_models)) }
+            if (offline) ModelCatalog.all.forEach { model ->
                 item(key = model.id) {
                     ModelCard(
                         model = model,
                         state = states[model.id] ?: ModelState.NotInstalled,
-                        selected = current.engine == EngineType.SHERPA && model.id == selectedModel.id,
+                        selected = model.id == selectedModel.id,
                         isDefault = model == ModelCatalog.DEFAULT,
                         onSelect = { viewModel.selectModel(model) },
                         onDownload = { viewModel.download(model) },
@@ -134,7 +149,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
                 }
             }
 
-            if (current.engine == EngineType.SHERPA && selectedModel.numSpeakers > 1) {
+            if (usingOfflineModel && selectedModel.numSpeakers > 1) {
                 item { SectionTitle(stringResource(R.string.settings_voice)) }
                 item {
                     SpeakerPicker(
@@ -148,7 +163,13 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = viewModel::preview, enabled = !previewing) {
-                        Text(stringResource(R.string.preview_voice))
+                        Text(
+                            if (usingOfflineModel) {
+                                stringResource(R.string.preview_voice_named, stringResource(selectedModel.nameRes))
+                            } else {
+                                stringResource(R.string.preview_voice_system)
+                            },
+                        )
                     }
                     if (previewing) {
                         Spacer(Modifier.width(12.dp))
@@ -157,8 +178,9 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
                 }
             }
 
-            item { SectionTitle(stringResource(R.string.settings_system_engine)) }
-            item {
+            // Only relevant when the system voice is in use (chosen, or standing in for a missing model).
+            if (!usingOfflineModel) item { SectionTitle(stringResource(R.string.settings_system_engine)) }
+            if (!usingOfflineModel) item {
                 Column {
                     RadioRow(
                         selected = current.systemEnginePackage == null,
@@ -212,6 +234,49 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** Says plainly which voice will actually read, and offers the download when a model is missing. */
+@Composable
+private fun ActiveVoiceCard(
+    usingOfflineModel: Boolean,
+    offlineChosen: Boolean,
+    modelName: String,
+    modelState: ModelState,
+    downloadBytes: Long,
+    onDownload: () -> Unit,
+) {
+    val warn = offlineChosen && !usingOfflineModel
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (warn) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.active_voice_title), style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (usingOfflineModel) modelName else stringResource(R.string.engine_system),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (warn) {
+                val busy = modelState is ModelState.Queued || modelState is ModelState.Downloading ||
+                    modelState is ModelState.Extracting
+                Text(
+                    stringResource(
+                        if (busy) R.string.active_voice_downloading else R.string.active_voice_model_missing,
+                        modelName,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!busy) {
+                    FilledTonalButton(onClick = onDownload) {
+                        Text(stringResource(R.string.active_voice_download, formatBytes(downloadBytes)))
+                    }
+                }
+            }
+        }
     }
 }
 
