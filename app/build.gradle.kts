@@ -18,7 +18,8 @@ android {
         applicationId = "com.tingshu.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        // CI passes its run number so every new build installs over the previous one.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.0"
 
         ndk {
@@ -27,7 +28,21 @@ android {
         }
     }
 
+    signingConfigs {
+        // A fixed debug key committed to the repo, so APKs from different CI runs (each on a fresh
+        // machine) share one signature and can be installed over each other. Not a secret.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
