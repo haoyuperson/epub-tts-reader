@@ -287,8 +287,12 @@ class ReaderPlayer(
         if (startPlaying && !playWhenReady) {
             pipelineRunning = false
             play(fromUser = true)
-        } else if (pipelineRunning || playWhenReady) {
+        } else if (playWhenReady) {
             restartPipeline(reloadEngine = false)
+        } else if (pipelineRunning) {
+            // Paused: drop audio prepared for the old position; play() starts afresh from here.
+            pipeline.stop()
+            pipelineRunning = false
         }
         invalidateAndPublish()
     }

@@ -160,7 +160,8 @@ fun ReaderScreen(
     }
 
     fun playPause() {
-        val browsingElsewhere = !follow && firstOnPage >= 0 && viewChapter >= 0
+        val browsingElsewhere = !follow && firstOnPage >= 0 && viewChapter >= 0 &&
+            (viewChapter != ui.position.chapter || firstOnPage != ui.position.sentence)
         if (!ui.playing && browsingElsewhere) {
             // Paused while looking at another page: read what is on screen.
             readFrom(viewChapter, firstOnPage)
@@ -205,13 +206,17 @@ fun ReaderScreen(
     val loaded = content
     val chapterIndex = ui.position.chapter
     // Follow the voice into a new chapter; open the book at the saved position.
-    LaunchedEffect(loaded, chapterIndex, follow) {
-        if (loaded == null) return@LaunchedEffect
+    LaunchedEffect(loaded, book != null, chapterIndex, follow) {
+        // Wait for the saved position as well as the text, or the book would open at the start.
+        if (loaded == null || book == null) return@LaunchedEffect
         if (viewChapter < 0 || (follow && viewChapter != chapterIndex)) {
             showChapter(chapterIndex, PageAnchor.Sentence(ui.position.sentence))
         }
     }
     val shownChapter = if (viewChapter >= 0) viewChapter else chapterIndex
+    val positionOnPage = shownChapter == chapterIndex && firstOnPage == ui.position.sentence
+    // Playback started elsewhere (notification, headset) on the page shown: turn pages with it again.
+    LaunchedEffect(ui.playing) { if (ui.playing && positionOnPage) follow = true }
     val chapter = loaded?.chapters?.getOrNull(shownChapter)
 
     ModalNavigationDrawer(
@@ -286,7 +291,7 @@ fun ReaderScreen(
                     onCommand = viewModel::command,
                     onSpeed = { showSpeed = true },
                     onSleep = { showSleep = true },
-                    onBackToPosition = if (follow || loaded == null) {
+                    onBackToPosition = if (follow || loaded == null || (!ui.playing && positionOnPage)) {
                         null
                     } else {
                         {
@@ -321,7 +326,13 @@ fun ReaderScreen(
                                 onUserPaged = { follow = false },
                                 onPreviousChapter = { showChapter(shownChapter - 1, PageAnchor.End) },
                                 onNextChapter = { showChapter(shownChapter + 1, PageAnchor.Start) },
-                                onPageShown = { firstOnPage = it },
+                                onPageShown = { first ->
+                                    firstOnPage = first
+                                    // A page turned by hand while not listening is the new reading position.
+                                    if (!follow && !ui.playing) {
+                                        viewModel.rememberPosition(ReadingPosition(shownChapter, first))
+                                    }
+                                },
                             )
                         }
                         val selectedText = chapter.sentences.getOrNull(selected)?.text

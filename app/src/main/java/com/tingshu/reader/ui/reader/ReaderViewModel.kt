@@ -130,6 +130,26 @@ class ReaderViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
         )
     }
 
+    /**
+     * Makes [position] the reading position without starting playback (the user turned to a page
+     * while not listening). Does not start the player just for this.
+     */
+    fun rememberPosition(position: ReadingPosition) = viewModelScope.launch {
+        if (status.value.bookId == bookId) {
+            controller().sendCustomCommand(
+                ReaderCommands.command(ReaderCommands.SEEK_SENTENCE),
+                Bundle().apply {
+                    putInt(ReaderCommands.ARG_CHAPTER, position.chapter)
+                    putInt(ReaderCommands.ARG_SENTENCE, position.sentence)
+                    putBoolean(ReaderCommands.ARG_PLAY, false)
+                },
+            )
+        } else {
+            val fraction = _content.value?.progress?.fraction(position) ?: return@launch
+            container.books.saveProgress(bookId, position, fraction, finished = false)
+        }
+    }
+
     fun command(action: String) = viewModelScope.launch {
         ensureActive().sendCustomCommand(ReaderCommands.command(action), Bundle.EMPTY)
     }

@@ -110,7 +110,20 @@ private class Pagination(val text: ChapterText, val pageStarts: IntArray) {
         return lo
     }
 
-    fun firstSentenceOf(page: Int) = text.sentenceAt(pageStarts[page.coerceIn(0, pageStarts.size - 1)])
+    /**
+     * The first sentence that begins on [page] (or the one running through it), so that
+     * [pageOfSentence] of the result is [page] again.
+     */
+    fun firstSentenceOf(page: Int): Int {
+        val p = page.coerceIn(0, pageStarts.size - 1)
+        val s = text.sentenceAt(pageStarts[p])
+        val next = s + 1
+        return if (text.sentenceStart[s] < pageStarts[p] && next < text.sentences.size && text.sentenceStart[next] < pageEnd(p)) {
+            next
+        } else {
+            s
+        }
+    }
 }
 
 private class Styles(
