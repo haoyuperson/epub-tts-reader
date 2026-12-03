@@ -20,7 +20,7 @@
     <string name="import_failed_format">不支持的文件格式。目前支持 EPUB、TXT、MOBI、AZW、AZW3。</string>
     <string name="import_failed_too_large">文件太大，无法导入。</string>
     <string name="delete_book_title">删除图书</string>
-    <string name="delete_book_message">确定要从书架删除《%1$s》吗？阅读进度也会一并删除。</string>
+    <string name="delete_book_message">确定要从书架删除《%1$s》吗？阅读进度会保留，之后重新导入同一个文件可以接着读。</string>
     <string name="progress_unread">未读</string>
     <string name="progress_finished">已读完</string>
     <string name="progress_percent">已读 %1$d%%</string>

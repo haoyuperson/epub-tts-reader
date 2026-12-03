@@ -20,7 +20,7 @@
     <string name="import_failed_format">Unsupported file format. Supported formats: EPUB, TXT, MOBI, AZW, AZW3.</string>
     <string name="import_failed_too_large">The file is too large to import.</string>
     <string name="delete_book_title">Delete book</string>
-    <string name="delete_book_message">Remove \"%1$s\" from your library? Its reading progress will be deleted too.</string>
+    <string name="delete_book_message">Remove \"%1$s\" from your library? Its reading progress is kept: import the same file again to continue where you left off.</string>
     <string name="progress_unread">Not started</string>
     <string name="progress_finished">Finished</string>
     <string name="progress_percent">%1$d%% read</string>

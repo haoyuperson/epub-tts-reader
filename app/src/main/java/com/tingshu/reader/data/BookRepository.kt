@@ -32,6 +32,12 @@ class BookRepository(
     private val booksDir = File(context.filesDir, "books").apply { mkdirs() }
     private val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
 
+    /**
+     * Reading progress of deleted books, keyed by the file's content hash, so that importing the
+     * same file again continues where it left off: "chapter,sentence,fraction,finished".
+     */
+    private val deletedProgress = context.getSharedPreferences("deleted_book_progress", Context.MODE_PRIVATE)
+
     private val cacheLock = Mutex()
     private val contentCache = object : LinkedHashMap<Long, BookContent>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, BookContent>?): Boolean = size > 2
@@ -95,6 +101,7 @@ class BookRepository(
                     addedAt = System.currentTimeMillis(),
                 ),
             )
+            restoreProgress(id, hash, counts)
             ImportResult.Imported(id)
         } finally {
             temp.delete()
@@ -102,10 +109,35 @@ class BookRepository(
     }
 
     suspend fun delete(book: BookEntity) = withContext(Dispatchers.IO) {
+        dao.getWithProgress(book.id)?.progress?.let { p ->
+            deletedProgress.edit()
+                .putString(book.contentHash, "${p.chapterIndex},${p.sentenceIndex},${p.fraction},${p.finished}")
+                .apply()
+        }
         dao.delete(book.id)
         File(book.filePath).delete()
         book.coverPath?.let { File(it).delete() }
         cacheLock.withLock { contentCache.remove(book.id) }
+    }
+
+    /** Brings back the progress a deleted copy of the same file had. */
+    private suspend fun restoreProgress(bookId: Long, hash: String, sentenceCounts: List<Int>) {
+        val saved = deletedProgress.getString(hash, null) ?: return
+        val parts = saved.split(',')
+        val chapter = parts.getOrNull(0)?.toIntOrNull() ?: return
+        val sentence = parts.getOrNull(1)?.toIntOrNull() ?: return
+        val position = BookProgress(sentenceCounts).clamp(ReadingPosition(chapter, sentence))
+        dao.saveProgress(
+            ProgressEntity(
+                bookId = bookId,
+                chapterIndex = position.chapter,
+                sentenceIndex = position.sentence,
+                fraction = parts.getOrNull(2)?.toFloatOrNull() ?: 0f,
+                finished = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+        deletedProgress.edit().remove(hash).apply()
     }
 
     /** Parses the book's file into sentences. Results for the last couple of books are cached. */
